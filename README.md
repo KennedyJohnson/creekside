@@ -2,9 +2,9 @@
 
 **▶ Play it: https://kennedyjohnson.github.io/creekside/**
 
-A quick look at chapter 1, played by two players on one keyboard. Click it for the full-quality video.
+A quick look at chapter 1, played by two players on one keyboard. The full-quality version is in [media/demo.mp4](media/demo.mp4).
 
-[![Creekside gameplay: two players working through chapter 1](media/demo.gif)](media/demo.mp4)
+[![Creekside gameplay: two players working through chapter 1](media/demo.gif)](https://kennedyjohnson.github.io/creekside/)
 
 A couch co-op pixel puzzle-platformer for two, built on [Emerald Engine](https://github.com/vahan-gev/emeraldengine).
 Play as an **otter** and a **red panda**, with **Bear**, a black & white mini aussiedoodle, helping along the way.
