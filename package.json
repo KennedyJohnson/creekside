@@ -6,6 +6,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "vite",
+    "editor": "vite --open /tools/level-editor.html",
+    "editor:test": "node tools/test-level-editor.mjs",
     "build": "vite build"
   },
   "keywords": [],
