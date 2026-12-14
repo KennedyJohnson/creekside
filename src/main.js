@@ -400,6 +400,10 @@ const SPEC = {
 };
 
 let cpIdx = 0, deaths = 0;
+// puzzle state is snapshotted at each checkpoint, so "Back to checkpoint" can
+// restore the section exactly as it was reached (crates, levers, gates,
+// bridges and platforms) instead of only rewinding a few of them.
+const sectionSnaps = [];
 function spawnAt(c, tx) { c.x = tx * T + 1; c.y = groundY(tx) - c.h; c.vx = c.vy = 0; c.ground = null; c.dash = 0; c.slam = false; }
 function respawn(c) {
   const tx = L.checkpoints[cpIdx].tx + (c === otter ? 0 : c === fox ? 1 : 2);
@@ -409,6 +413,7 @@ function respawn(c) {
   L.items.forEach((it) => { if (it.carrier === c) { it.carrier = null; it.x = it.hx; it.y = it.hy; } });
 }
 spawnAt(otter, L.spawn); spawnAt(fox, L.spawn + 2); spawnAt(bear, L.spawn + 4);
+snapSection();
 
 // ---------- Puzzle state ----------
 function channel(ch) {
@@ -1063,7 +1068,7 @@ function go(next) {
   state = next;
 }
 const chapEl = $("chapters");
-const CH_NAMES = ["Creekside", "Mossy Hollow", "Windy Ridge", "Stormy Falls", "Lantern Caves", "Starry Summit", "Sunken Grotto", "Clockwork Mill", "Frozen Lake", "Thunder Peak"];
+const CH_NAMES = ["Creekside", "Mossy Hollow", "Windy Ridge", "Stormy Falls", "Lantern Caves", "Starry Summit", "Sunken Grotto", "Clockwork Mill", "Frozen Lake", "Whispering Pines", "Ember Hollow", "Thunder Peak"];
 function drawWho() {
   const p1 = swapPlayers ? "fox" : "otter", p2 = swapPlayers ? "otter" : "fox";
   const label = (who) => (who === "otter" ? "Otter" : "Red panda");
@@ -1110,22 +1115,51 @@ const MENU = [
   { label: "Speech bubbles", key: "bubbles" },
   { label: "Warp red panda back to otter", act: () => warpTo(fox, otter) },
   { label: "Warp otter back to red panda", act: () => warpTo(otter, fox) },
-  { label: "Back to checkpoint (resets this puzzle)", act: () => { respawn(otter); respawn(fox); resetSectionBlocks(); bearToCheckpoint(); setPause(false); } },
+  { label: "Back to checkpoint (resets this puzzle)", act: () => { respawn(otter); respawn(fox); restoreSection(); bearToCheckpoint(); setPause(false); } },
   { label: "Restart chapter", act: () => gotoChapter(chapter) },
   { label: "Unlock all chapters", act: () => { try { localStorage.setItem("creekside.unlocked", String(LEVELS.length)); } catch {} unlocked = LEVELS.length; toast("All chapters unlocked! Pick any from Chapter select.", 2.5); setPause(false); } },
   { label: "Swap who plays who", act: () => { setSwap(!swapPlayers); toast(`Player 1 is now the ${swapPlayers ? "red panda" : "otter"}!`, 2); setPause(false); } },
   { label: "Chapter select", act: () => { location.hash = ""; location.reload(); } },
 ];
 let menuSel = 0, playTime = 0;
-// crates that started in the current section (checkpoint -> next checkpoint) go back home,
-// and that section's levers flip back, so a botched puzzle can always be retried.
-// Crates from earlier sections that were shoved past this checkpoint go home too
-// (e.g. a heavy crate pushed against the far wall before it was used).
-function resetSectionBlocks() {
-  const from = L.checkpoints[cpIdx].tx * T, to = (L.checkpoints[cpIdx + 1]?.tx ?? L.W) * T;
-  L.levers.forEach((l) => { if (l.kind === "lever" && l.x >= from && l.x < to) l.on = false; });
-  L.movers.forEach((m) => { if (m.ch && m.x0 >= from && m.x0 < to) { m.x = m.x0; m.y = m.y0; } });
-  L.blocks.forEach((b) => { if ((b.hx >= from && b.hx < to) || (b.hx < from && b.x >= from)) { b.x = b.hx; b.y = b.hy; b.vy = 0; } });
+// Snapshot the puzzle when a checkpoint is reached. Anything that can be
+// shoved, flipped or ridden is captured, so a jammed crate, a closed latch or
+// a platform left on the wrong side can always be undone from the menu.
+function snapSection() {
+  sectionSnaps[cpIdx] = {
+    blocks: L.blocks.map((b) => [b.x, b.y]),
+    levers: L.levers.map((l) => [l.on, l.t ?? 0, l.arm ?? 0]),
+    gates: L.gates.map((g) => [g.open, g.latched, g.wasOn]),
+    bridges: L.bridges.map((b) => b.rise),
+    movers: L.movers.map((m) => [m.x, m.y, m.dir, m.pause, m.t ?? 0]),
+  };
+}
+function restoreSection() {
+  const s = sectionSnaps[cpIdx];
+  if (!s) return;
+  L.blocks.forEach((b, i) => {
+    const p = s.blocks[i];
+    if (!p) return;
+    b.x = p[0]; b.y = p[1]; b.vy = 0; b.pushers = {}; b.lastDx = b.lastDy = 0;
+    b.s.place(b.x + b.w / 2, b.y + b.h / 2);
+  });
+  L.levers.forEach((l, i) => {
+    const p = s.levers[i];
+    if (!p) return;
+    l.on = !!p[0]; if ("t" in l) l.t = p[1]; l.arm = p[2] || 0;
+  });
+  L.gates.forEach((g, i) => {
+    const p = s.gates[i];
+    if (!p) return;
+    g.open = p[0]; g.latched = !!p[1]; g.wasOn = !!p[2];
+  });
+  L.bridges.forEach((b, i) => { if (s.bridges[i] !== undefined) b.rise = s.bridges[i]; });
+  L.movers.forEach((m, i) => {
+    const p = s.movers[i];
+    if (!p) return;
+    m.x = p[0]; m.y = p[1]; m.dir = p[2]; m.pause = p[3]; if ("t" in m) m.t = p[4];
+    m.s.place(m.x + m.w / 2, m.y + m.h / 2);
+  });
 }
 // Bear comes back too, so a Bear stuck sitting somewhere can't hold up the retry
 function bearToCheckpoint() { spawnAt(bear, L.checkpoints[cpIdx].tx + 2); bear.mode = "follow"; bear.target = otter; }
@@ -1239,7 +1273,7 @@ function frame(dt) {
     if (pawsT > 2) { pawsT = 0.6; heart((otter.x + fox.x) / 2 + 7, otter.y - 8); if (Math.random() < 0.3) toast("*holding paws* ♥", 1.2); }
     const nxt = L.checkpoints[cpIdx + 1];
     if (nxt && otter.x > nxt.tx * T && fox.x > nxt.tx * T) {
-      cpIdx++; flags[cpIdx - 1]?.frame(1); sfx("pickup");
+      cpIdx++; snapSection(); flags[cpIdx - 1]?.frame(1); sfx("pickup");
       // anything carried past a checkpoint now drops back here, not at its far-off start
       // (a key lost on a later hazard would otherwise mean redoing, or being unable to redo, an old puzzle)
       L.items.forEach((it) => { if (it.carrier && !it.done) { it.hx = nxt.tx * T + (T - it.w) / 2; it.hy = groundY(nxt.tx) - it.h; } });
@@ -1322,7 +1356,7 @@ window.__solveAll = () => {
   L.movers.forEach((m) => { if (m.riders) m.riders = 1; });
   L.grid.forEach((row, y) => row.forEach((c, x) => { if ("DBX".includes(c)) destroyTile(x, y); if (c === "u" || c === "r") row[x] = "S"; if (c === "G") row[x] = "F"; }));
 };
-window.__setCp = (i) => { cpIdx = i; respawn(otter); respawn(fox); };
+window.__setCp = (i) => { cpIdx = i; respawn(otter); respawn(fox); if (!sectionSnaps[i]) snapSection(); };
 // run a pause-menu entry by (part of) its label, e.g. __menu("Back to checkpoint")
 window.__menu = (label) => MENU.find((m) => m.label.includes(label)).act();
 // bot.step(n): advance n fixed 1/60 s frames synchronously, consuming taps after the first

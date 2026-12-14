@@ -1,6 +1,6 @@
 # Creekside
 
-A couch co-op pixel puzzle-platformer for two players, where an otter and a red panda (with Bear the dog) work through ten chapters of teamwork puzzles and help lost woodland friends get home. Inspired by *It Takes Two* and *Pico Park*.
+A couch co-op pixel puzzle-platformer for two players, where an otter and a red panda (with Bear the dog) work through twelve chapters of teamwork puzzles and help lost woodland friends get home. Inspired by *It Takes Two* and *Pico Park*.
 
 **Play it:** https://kennedyjohnson.github.io/creekside/
 
@@ -9,7 +9,7 @@ A couch co-op pixel puzzle-platformer for two players, where an otter and a red 
 Full-quality video: [media/demo.mp4](media/demo.mp4)
 
 ## What it is
-- Ten chapters, from Creekside to Thunder Peak, each adding new mechanics: pressure plates, levers, crates, pulleys, lifts, color walls, fans, ice and more.
+- Twelve chapters, from Creekside to Thunder Peak, each adding new mechanics: pressure plates, levers, crates, pulleys, lifts, color walls, fans, ice and more.
 - The otter swims and slams through cracked rock; the red panda double-jumps and dashes. Bear follows whoever called him, holds down plates, digs and loves bones.
 - Built from scratch for the browser on the [Emerald](https://github.com/vahan-gev/emeraldengine) WebGL engine, with procedural pixel art and chiptune music and sound synthesized live with the Web Audio API.
 - Progress (unlocked chapters, best times) is saved in your browser.
