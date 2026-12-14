@@ -1132,7 +1132,7 @@ function drawWho() {
 }
 function spriteCanvas(k, flip) {
   const a = ART[k], c = document.createElement("canvas");
-  c.width = a.w; c.height = a.h; c.className = "pal"; c.style.width = a.w * 7 + "px";
+  c.width = a.w; c.height = a.h; c.className = "pal"; c.style.setProperty("--w", a.w);
   const img = new Image();
   img.onload = () => { const g = c.getContext("2d"); if (flip) { g.translate(a.w, 0); g.scale(-1, 1); } g.drawImage(img, 0, 0, a.w, a.h, 0, 0, a.w, a.h); };
   img.src = a.url;
@@ -1148,19 +1148,20 @@ if (state === "play") toast(L.sub, 4);
   const img = new Image();
   img.onload = () => c.getContext("2d").drawImage(img, f * a.w, 0, a.w, a.h, 0, 0, a.w, a.h);
   img.src = a.url;
-  c.className = "pal"; c.style.width = a.w * 5 + "px";
+  c.className = "pal"; c.style.setProperty("--w", a.w);
   $("gang").appendChild(c);
 });
 
 // ---------- Pause menu ----------
+// `sep` starts a new visual group in the pause list (indices stay the same).
 const MENU = [
   { label: "Resume", act: () => setPause(false) },
-  { label: "Music volume", key: "music", slider: true },
+  { label: "Music volume", key: "music", slider: true, sep: true },
   { label: "Sound effects", key: "sfx", slider: true },
   { label: "Screen shake", key: "shake" },
   { label: "Hint signs", key: "hints" },
   { label: "Speech bubbles", key: "bubbles" },
-  { label: "Warp red panda back to otter", act: () => warpTo(fox, otter) },
+  { label: "Warp red panda back to otter", act: () => warpTo(fox, otter), sep: true },
   { label: "Warp otter back to red panda", act: () => warpTo(otter, fox) },
   { label: "Back to checkpoint (resets this puzzle)", act: () => { respawn(otter); respawn(fox); restoreSection(); bearToCheckpoint(); setPause(false); } },
   { label: "Restart chapter", act: () => gotoChapter(chapter) },
@@ -1230,9 +1231,9 @@ function setPause(on) {
 function drawMenu() {
   $("menu").innerHTML = MENU.map((m, i) => {
     let v = "";
-    if (m.slider) v = `<span class="bar">${"▮".repeat(Math.round(settings[m.key] * 10))}${"▯".repeat(10 - Math.round(settings[m.key] * 10))}</span>`;
-    else if (m.key) v = `<span>${settings[m.key] ? "ON" : "OFF"}</span>`;
-    return `<div class="${i === menuSel ? "sel" : ""}" data-i="${i}"><span>${m.label}</span>${v}</div>`;
+    if (m.slider) v = `<span class="val bar">${"▮".repeat(Math.round(settings[m.key] * 10))}${"▯".repeat(10 - Math.round(settings[m.key] * 10))}</span>`;
+    else if (m.key) v = `<span class="val">${settings[m.key] ? "ON" : "OFF"}</span>`;
+    return `<div class="${i === menuSel ? "sel" : ""}${m.sep ? " sep" : ""}" data-i="${i}"><span class="lbl">${m.label}</span>${v}</div>`;
   }).join("");
 }
 function menuInput(i, dir) {
