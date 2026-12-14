@@ -692,4 +692,101 @@ function thunderPeak() {
   return b.L;
 }
 
-LEVELS.push(lanternCaves, starrySummit, sunkenGrotto, clockworkMill, frozenLake, thunderPeak);
+// ------------------------------------------------------------------ Chapter 10
+function whisperingPines() {
+  const b = builder(132, "Chapter 10 · Whispering Pines", "A quiet forest at dusk: one crate, two plates, and a very good dog.",
+    { sky: ["#2f3550", "#6b6f8c", "#c9a887"], far: ["#4a5570", "#5d6885"], mid: ["#2f4a3f", "#3e5c4a", "#22382c"], bg: [54, 66, 80], leaves: "#c98a4b", fireflies: true, stars: true });
+  const { fill, GY } = b;
+  fill(0, GY, 131, 21, "#");
+  b.spawn(3); b.cp(1);
+  b.sign(2, 15, "Whispering Pines. The trees are quiet. The beetles are not.");
+  b.beetle(10, 15);
+  b.bone(14, 15);
+
+  b.cp(20);
+  b.crate(25, 15);
+  b.plate(29, 15, "A"); b.plate(31, 15, "A");
+  b.gate(34, GY, "A", { need: 2 });
+  b.sign(21, 15, "Two plates, one crate. Bear is happy to help with the second.");
+
+  b.cp(36);
+  fill(40, 16, 42, 16, ".");
+  b.mover({ x0: 40 * T, y0: 16 * T, x1: 40 * T, y1: 6 * T, w: 3 * T, riders: 2, speed: 35 });
+  fill(43, 6, 58, 21, "#");
+  b.cp(43);
+  b.sign(44, 5, "This lift only rises with two riders aboard.");
+  const finch = b.npc("BUNNY", 49, 5, "Finch", "My carrot rolled along the high ledge and I'm too small to reach it!", "*nose wiggle* You found it! Thank you!");
+  b.item("CARROT", 53, 5, finch);
+
+  b.cp(62);
+  fill(66, 16, 78, 16, "<");
+  fill(69, 15, 69, 15, "T"); fill(72, 15, 72, 15, "T"); fill(75, 15, 75, 15, "T");
+  b.beetle(80, 15);
+  b.sign(63, 15, "A belt drags you back while spikes pop up. Keep hopping!");
+
+  b.cp(82);
+  b.plate(86, 15, "B");
+  b.gate(90, GY, "B");
+  b.sign(83, 15, "Bear can hold this plate down by himself.");
+
+  b.cp(92);
+  b.cp(110);
+  b.sign(108, 15, "The den is locked. Build a step and reach the key!");
+  fill(118, 10, 120, 10, "S");
+  b.item("KEY", 119, 9);
+  b.crate(114, 15);
+  b.exit(126, GY);
+  return b.L;
+}
+
+// ------------------------------------------------------------------ Chapter 11
+function emberHollow() {
+  const b = builder(140, "Chapter 11 · Ember Hollow", "Warm stone, cold ice, and one last long climb before the peak.",
+    { sky: ["#2b1a22", "#5c3328", "#b06a3c"], far: ["#4a2e2e", "#5c3a34"], mid: ["#4a3326", "#5a4030", "#33231a"], bg: [58, 36, 32], leaves: "#d07a3a", fireflies: true });
+  const { fill, GY } = b;
+  fill(0, GY, 139, 21, "#");
+  b.spawn(3); b.cp(1);
+  b.sign(2, 15, "Ember Hollow. Everything you know, warmed up.");
+  b.beetle(10, 15);
+  b.bone(13, 15);
+
+  // switch-block crossing over a thorn pit
+  b.cp(16);
+  fill(20, 16, 35, 16, ".");
+  fill(20, 16, 21, 16, "C"); fill(22, 16, 22, 16, "S");
+  fill(23, 16, 27, 16, "u"); fill(28, 16, 28, 16, "S");
+  fill(29, 16, 33, 16, "r"); fill(34, 16, 34, 16, "S"); fill(35, 16, 35, 16, "C");
+  b.lever(18, 15, "K"); b.lever(37, 15, "K");
+  b.sign(17, 15, "Switch blocks: a lever swaps which color is solid.");
+
+  // heavy crate + Bear on the plate
+  b.cp(40);
+  b.heavy(44, 15);
+  b.plate(50, 15, "H", { need: 3, w: 4 });
+  b.gate(56, GY, "H");
+  b.sign(41, 15, "The red plate needs extra weight. Push together, then send Bear ahead.");
+
+  // ice over spikes
+  b.cp(60);
+  fill(64, 16, 84, 16, "I");
+  fill(68, 16, 68, 16, "^"); fill(74, 16, 75, 16, "^"); fill(81, 16, 81, 16, "^");
+  b.beetle(78, 15);
+  b.sign(61, 15, "Ice! You will slide. Spikes do not care.");
+  b.cp(86);
+
+  // updrafts to the key and the den
+  fill(90, 16, 98, 21, ".");
+  fill(91, 21, 97, 21, "^");
+  fill(92, 17, 92, 21, "#"); fill(92, 16, 92, 16, "F");
+  fill(94, 8, 98, 8, "S");
+  b.item("KEY", 95, 7);
+  const pip = b.npc("GOAT", 103, 6, "Pip", "Maaa! My kid got blown up onto the key rock!", "Maaa-aa! Thank you, brave little ones!");
+  b.item("GOAT_KID", 96, 7, pip);
+  fill(99, 7, 139, 21, "#");
+  b.cp(104);
+  b.sign(102, 6, "The den is at the top of the hollow.");
+  b.exit(132, 7);
+  return b.L;
+}
+
+LEVELS.push(lanternCaves, starrySummit, sunkenGrotto, clockworkMill, frozenLake, whisperingPines, emberHollow, thunderPeak);
