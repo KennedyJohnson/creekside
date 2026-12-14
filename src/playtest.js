@@ -2,6 +2,7 @@
 // Each chapter has a scripted route that uses only normal controls (no warping), so a
 // level change that makes a puzzle unsolvable shows up as a failed step.
 import { T } from "./level.js";
+import { readJSON, writeJSON } from "./storage.js";
 
 const B = window.__bot;
 // keep a short trail of positions so a failed step shows how it went wrong
@@ -158,16 +159,19 @@ window.__play = async (upto) => {
 };
 // __playAll(): play every chapter in turn (reloading between them); read __playAllResults() when done
 window.__playAll = () => {
-  sessionStorage.setItem("botAll", JSON.stringify({ c: 1, res: {} }));
+  writeJSON("botAll", { c: 1, res: {} }, "sessionStorage");
   location.hash = "c=1&go&bot"; location.reload();
 };
-window.__playAllResults = () => JSON.parse(sessionStorage.getItem("botAll") || "null");
+// A corrupt or half-written session (tab closed mid-run) reads as "no run in progress".
+const validRun = (v) => (v && typeof v === "object" && Number.isInteger(v.c) && v.c >= 1
+  && v.res && typeof v.res === "object" && !Array.isArray(v.res) ? v : null);
+window.__playAllResults = () => readJSON("botAll", null, validRun, "sessionStorage");
 const all = window.__playAllResults();
 if (all && !all.done) setTimeout(async () => {
   const r = await window.__play();
   all.res[all.c] = { ok: r.ok, deaths: r.deaths, friends: r.friends, bones: r.bones, step: r.step, err: r.err };
   const n = (await import("./level.js")).LEVELS.length;
   if (all.c >= n) all.done = true; else all.c++;
-  sessionStorage.setItem("botAll", JSON.stringify(all));
+  writeJSON("botAll", all, "sessionStorage");
   if (!all.done) { location.hash = `c=${all.c}&go&bot`; location.reload(); }
 }, 300);

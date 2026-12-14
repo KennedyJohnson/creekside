@@ -1,0 +1,27 @@
+name: build
+
+# npm ci + vite build on every push and pull request, plus a weekly run so a
+# fresh registry or a broken lock is noticed without a commit. The engine's
+# editor suite is not here: it needs a machine-local Playwright module.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build

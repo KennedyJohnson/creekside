@@ -22,5 +22,17 @@ Couch co-op pixel puzzle-platformer (otter + red panda + Bear the dog). Vanilla 
 - Controls live in the README table; update it if bindings change.
 - Secrets: none.
 
+## If the engine is updated
+`emeraldengine` is pinned by `package-lock.json` (currently 3.4.1). A bump means retesting the whole game, in this order; keep the change only if all of it passes:
+
+1. `npm ci && npm run build` succeeds, and `npm run dev` shows the title and chapter select.
+2. All twelve bot routes clear: open `http://localhost:5173/game.html#c=1&go&bot`, run `await __playAll()`, then `__playAllResults()` — every chapter is `ok: true`, with no step errors.
+3. Audio still works: first click or key press starts the music, the pause-menu volume sliders change it, `M` mutes, and a chapter change (iframe reload) keeps it playing.
+4. `prefers-reduced-motion` still removes title/menu motion — check with DevTools rendering emulation.
+5. Browser storage still survives a reload: settings, unlocked chapters and best times are restored; corrupt the JSON by hand (`localStorage.setItem("creekside.settings", "x")`) and the menus still load on defaults.
+6. Menus still respond to keyboard, mouse and a controller (pause, chapter select, sliders).
+
+The engine's own editor suite (`PLAYWRIGHT_MODULE=... npm run editor:test`) is a good extra check if Playwright is available; it is not in CI, which only builds.
+
 ## Done when
 - `npm run build` succeeds and the playtest bot clears every chapter you touched. Editor changes: `npm run editor:test` passes too.
