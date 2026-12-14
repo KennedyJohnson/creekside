@@ -4,6 +4,7 @@ import {
 import * as ART from "./art.js";
 import { LEVELS, T } from "./level.js";
 import * as localAudio from "./audio.js";
+import { readString, writeString, readJSON, writeJSON } from "./storage.js";
 // index.html hosts the audio engine and loads the game in an iframe; chapter changes reload only
 // the iframe, so sound unlocked once (first click / key press) keeps playing all session.
 const AU = (() => { try { return (window.parent !== window && window.parent.creekAudio) || localAudio; } catch { return localAudio; } })();
@@ -11,8 +12,13 @@ const { initAudio, sfx, playMusic, toggleMute, vol, applyVolume } = AU;
 
 // ---------- Chapter selection (#c=2&go skips the title) ----------
 const hp = new URLSearchParams(location.hash.slice(1));
-let unlocked = 1;
-try { unlocked = Math.max(1, +localStorage.getItem("creekside.unlocked") || 1); } catch {}
+// Saved progress: a corrupt value, a chapter past the last one, or a storage
+// that refuses to answer all fall back to chapter 1.
+function readUnlocked() {
+  const n = Number(readString("creekside.unlocked", "1"));
+  return Number.isFinite(n) ? Math.min(LEVELS.length, Math.max(1, Math.trunc(n))) : 1;
+}
+let unlocked = readUnlocked();
 // no #c= in the URL: continue from the furthest unlocked chapter
 const chapter = hp.has("c")
   ? Math.min(LEVELS.length - 1, Math.max(0, (parseInt(hp.get("c")) || 1) - 1))
@@ -21,15 +27,34 @@ let L = LEVELS[chapter]();
 // dev hook: tools/level-editor.html stashes a draft in sessionStorage and opens #dev&go.
 // Normal play never sets that key, so this branch does nothing for players.
 if (hp.has("dev")) {
-  try {
-    const dev = JSON.parse(sessionStorage.getItem("creekside.devLevel") || "null");
-    if (dev?.items) { dev.items.forEach((it) => { if (it.npcIdx != null) it.npc = dev.npcs[it.npcIdx]; }); L = dev; }
-  } catch {}
+  const dev = readJSON("creekside.devLevel", null, (v) =>
+    (v && Array.isArray(v.items) && v.npcs && typeof v.npcs === "object" ? v : null), "sessionStorage");
+  if (dev) {
+    for (const it of dev.items) if (it.npcIdx != null) it.npc = dev.npcs[it.npcIdx];
+    L = dev;
+  }
 }
 // best time + collectibles per chapter: { [index]: { t, f, b } } (t = seconds, f/b = friends, bones)
 const BEST_KEY = "creekside.best";
-let best = {};
-try { best = JSON.parse(localStorage.getItem(BEST_KEY) || "{}") || {}; } catch {}
+// Only chapters that exist, with finite numbers, survive a corrupt or older save.
+function readBest() {
+  const saved = readJSON(BEST_KEY, {});
+  const out = {};
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return out;
+  for (let i = 0; i < LEVELS.length; i++) {
+    const v = saved[i];
+    if (!v || typeof v !== "object") continue;
+    const t = Number(v.t), f = Number(v.f), b = Number(v.b);
+    if (!Number.isFinite(t) || t < 0) continue;
+    out[i] = {
+      t,
+      f: Number.isFinite(f) && f >= 0 ? Math.floor(f) : 0,
+      b: Number.isFinite(b) && b >= 0 ? Math.floor(b) : 0,
+    };
+  }
+  return out;
+}
+let best = readBest();
 // collectible totals per chapter, for the best-run line on the chapter select
 const CH_TOTALS = LEVELS.map((mk) => { const l = mk(); return { f: l.items.filter((i) => i.npc).length, b: l.items.filter((i) => i.kind === "bone").length }; });
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -177,15 +202,15 @@ const PAD_NAMES = new Set(["dpadLeft", "dpadRight", "dpadUp", "dpadDown", "south
 // swapPlayers (chosen on the "who's who" screen) trades controllers AND keyboard layouts.
 const padFor = { otter: 0, fox: 1 };
 let padKey = null, swapPlayers = false;
-try { swapPlayers = localStorage.getItem("creekside.swap") === "1"; } catch {}
+swapPlayers = readString("creekside.swap") === "1";
 // one-player mode: one character at a time, Tab switches. Both keyboard layouts (and the first pad) drive
 // whichever animal is active; the other one stands still (no input) but keeps its physics and plates.
 let solo = false, activeKind = "otter";
-try { solo = localStorage.getItem("creekside.solo") === "1"; } catch {}
+solo = readString("creekside.solo") === "1";
 const P1_KIND = () => (swapPlayers ? "fox" : "otter");
 function setSolo(v) {
   solo = v;
-  try { localStorage.setItem("creekside.solo", v ? "1" : "0"); } catch {}
+  writeString("creekside.solo", v ? "1" : "0");
   activeKind = P1_KIND();
   bindPads(true);
 }
@@ -208,7 +233,7 @@ function bindPads(force) {
 }
 function setSwap(v) {
   swapPlayers = v;
-  try { localStorage.setItem("creekside.swap", v ? "1" : "0"); } catch {}
+  writeString("creekside.swap", v ? "1" : "0");
   activeKind = P1_KIND();
   bindPads(true);
 }
@@ -252,9 +277,23 @@ function stick(who) {
 }
 
 // ---------- Settings (saved in the browser) ----------
-const settings = { music: 0.6, sfx: 0.8, shake: true, hints: true, bubbles: true };
-try { Object.assign(settings, JSON.parse(localStorage.getItem("creekside.settings") || "{}")); } catch {}
-const saveSettings = () => { try { localStorage.setItem("creekside.settings", JSON.stringify(settings)); } catch {} };
+// Old or hand-edited JSON is clamped to what the menu can draw: volumes 0-1, the rest true/false.
+const SETTINGS_KEY = "creekside.settings";
+const DEFAULTS = { music: 0.6, sfx: 0.8, shake: true, hints: true, bubbles: true };
+const volume = (v, d) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
+const toggle = (v, d) => (typeof v === "boolean" ? v : d);
+const settings = (() => {
+  const saved = readJSON(SETTINGS_KEY, {});
+  const src = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  return {
+    music: volume(src.music, DEFAULTS.music),
+    sfx: volume(src.sfx, DEFAULTS.sfx),
+    shake: toggle(src.shake, DEFAULTS.shake),
+    hints: toggle(src.hints, DEFAULTS.hints),
+    bubbles: toggle(src.bubbles, DEFAULTS.bubbles),
+  };
+})();
+const saveSettings = () => writeJSON(SETTINGS_KEY, settings);
 function syncAudio() { vol.music = settings.music; vol.sfx = settings.sfx; applyVolume(); }
 syncAudio();
 
@@ -1125,7 +1164,7 @@ const MENU = [
   { label: "Warp otter back to red panda", act: () => warpTo(otter, fox) },
   { label: "Back to checkpoint (resets this puzzle)", act: () => { respawn(otter); respawn(fox); restoreSection(); bearToCheckpoint(); setPause(false); } },
   { label: "Restart chapter", act: () => gotoChapter(chapter) },
-  { label: "Unlock all chapters", act: () => { try { localStorage.setItem("creekside.unlocked", String(LEVELS.length)); } catch {} unlocked = LEVELS.length; toast("All chapters unlocked! Pick any from Chapter select.", 2.5); setPause(false); } },
+  { label: "Unlock all chapters", act: () => { writeString("creekside.unlocked", String(LEVELS.length)); unlocked = LEVELS.length; toast("All chapters unlocked! Pick any from Chapter select.", 2.5); setPause(false); } },
   { label: "Swap who plays who", act: () => { setSwap(!swapPlayers); toast(`Player 1 is now the ${swapPlayers ? "red panda" : "otter"}!`, 2); setPause(false); } },
   { label: "Chapter select", act: () => { location.hash = ""; location.reload(); } },
 ];
@@ -1293,7 +1332,8 @@ function frame(dt) {
       if (!keysOk) { if (toastT <= 0) toast("The den is locked. Bring the key!", 1.5); }
       else {
         go("win"); winT = 0;
-        try { localStorage.setItem("creekside.unlocked", String(Math.max(unlocked, chapter + 2))); } catch {}
+        unlocked = Math.min(LEVELS.length, Math.max(unlocked, chapter + 2));
+        writeString("creekside.unlocked", String(unlocked));
         const last = chapter === LEVELS.length - 1;
         $("winTitle").textContent = last ? "The End ♥" : `${CH_NAMES[chapter]} complete!`;
         sfx("win");
@@ -1301,7 +1341,7 @@ function frame(dt) {
         const prev = best[chapter], t = Math.round(playTime * 10) / 10;
         const cur = prev ? { t: Math.min(prev.t, t), f: Math.max(prev.f, friends), b: Math.max(prev.b, bones) } : { t, f: friends, b: bones };
         best[chapter] = cur;
-        try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch {}
+        writeJSON(BEST_KEY, best);
         const newBest = !prev || t < prev.t;
         $("winSub").textContent = `Time ${mm}:${ss}${newBest ? " (new best!)" : ` (best ${fmtTime(cur.t)})`} · Friends helped: ${friends}/${totalFriends} · Bones for Bear: ${bones}/${totalBones}` + (last ? " · You did it together. Bear, Rigby and all your new friends are SO proud of you two ♥" : "");
         $("winNext").textContent = last ? "Press ✕ to play again from the start" : "Press ✕ for the next chapter";

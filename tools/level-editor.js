@@ -4,6 +4,7 @@
 // Playtest stashes the level in sessionStorage and opens game.html#dev&go.
 import { LEVELS, T } from "../src/level.js";
 import * as ART from "../src/art.js";
+import { readJSON, writeJSON, removeKey } from "../src/storage.js";
 
 const $ = (sel) => document.querySelector(sel);
 const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -1006,18 +1007,24 @@ let draftT = 0;
 function markDirty() { scheduleDraft(); scheduleBake(); validateSoon(); }
 function scheduleDraft() { clearTimeout(draftT); draftT = setTimeout(saveDraft, 600); }
 function saveDraft(notify) {
-  try { localStorage.setItem(DRAFT(S.chapter), JSON.stringify({ savedAt: Date.now(), level: levelJSON() })); } catch {}
+  writeJSON(DRAFT(S.chapter), { savedAt: Date.now(), level: levelJSON() });
   if (notify) toast("Draft saved in this browser");
 }
+// A draft from an older editor or a half-written save falls back to the chapter itself.
 function readDraft(i) {
-  try { const raw = localStorage.getItem(DRAFT(i)); return raw ? JSON.parse(raw) : null; } catch { return null; }
+  return readJSON(DRAFT(i), null, (v) =>
+    (v && typeof v === "object" && v.level && typeof v.level === "object"
+      ? { savedAt: Number.isFinite(v.savedAt) ? v.savedAt : 0, level: v.level }
+      : null));
 }
 
 // ---------------------------------------------------------------- chapters
 function loadChapter(i) {
   S.chapter = clamp(i, 0, LEVELS.length - 1);
   const draft = readDraft(S.chapter);
-  S.model = draft && draft.level ? normalizeModel(draft.level) : fromLevel(LEVELS[S.chapter]());
+  let drafted = null;
+  if (draft) { try { drafted = normalizeModel(draft.level); } catch {} }
+  S.model = drafted || fromLevel(LEVELS[S.chapter]());
   S.sel = null;
   S.problems = [];
   $("#chapter").value = String(S.chapter);
@@ -1026,13 +1033,13 @@ function loadChapter(i) {
   // open on the playing field, not on the empty sky rows
   viewport.scrollTop = Math.max(0, (S.model.gy - 9) * T * S.zoom - 20);
   viewport.scrollLeft = 0;
-  if (draft) toast(`Restored this chapter's draft (${new Date(draft.savedAt).toLocaleString()})`);
+  if (drafted && draft.savedAt) toast(`Restored this chapter's draft (${new Date(draft.savedAt).toLocaleString()})`);
 }
 
 // ---------------------------------------------------------------- playtest
 function playtest() {
   const runtime = toRuntime(S.model);
-  try { sessionStorage.setItem(DEV_KEY, JSON.stringify(runtime)); } catch { return toast("Could not stash the level (storage blocked)"); }
+  if (!writeJSON(DEV_KEY, runtime, "sessionStorage")) return toast("Could not stash the level (storage blocked)");
   $("#playName").textContent = `${S.model.name} · ${S.model.W}×${S.model.H} · ${S.model.blocks.length} blocks`;
   $("#playWrap").classList.remove("hidden");
   $("#gameFrame").src = new URL("../game.html#dev&go", location.href).href;
@@ -1151,7 +1158,7 @@ function wire() {
   });
   $("#saveBtn").addEventListener("click", () => saveDraft(true));
   $("#revertBtn").addEventListener("click", () => {
-    try { localStorage.removeItem(DRAFT(S.chapter)); } catch {}
+    removeKey(DRAFT(S.chapter));
     S.model = fromLevel(LEVELS[S.chapter]());
     S.sel = null;
     render(); validateNow();
