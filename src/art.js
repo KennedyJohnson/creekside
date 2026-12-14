@@ -559,16 +559,6 @@ function framesArt(w, h, fns) {
   fns.forEach((fn, i) => { g.save(); g.translate(i * w, 0); fn(g, rng(7 + i)); g.restore(); });
   return { url: c.toDataURL(), w, h, n: fns.length };
 }
-function fanFrame(blade, body) {
-  return (g) => {
-    g.fillStyle = "#3a3f48"; g.fillRect(0, 4, 16, 12);
-    g.fillStyle = body; g.fillRect(1, 5, 14, 10);
-    g.fillStyle = "#2a2e35"; g.fillRect(3, 7, 10, 6);
-    g.fillStyle = blade;
-    if (g.__f) {}
-    return;
-  };
-}
 export const FAN = framesArt(16, 16, [0, 1].map((f) => (g) => {
   g.fillStyle = "#3a3f48"; g.fillRect(0, 3, 16, 13);
   g.fillStyle = "#8a929c"; g.fillRect(1, 4, 14, 11);

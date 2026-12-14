@@ -16,7 +16,6 @@ export function initAudio() {
   applyVolume();
   if (pendingMusic !== null) playMusic(pendingMusic);
 }
-export const audioReady = () => !!ctx && ctx.state === "running";
 export const vol = { music: 0.6, sfx: 0.8 };
 export function applyVolume() {
   if (!ctx) return;
