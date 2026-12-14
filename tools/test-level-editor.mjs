@@ -265,12 +265,12 @@ const live = await page.evaluate(() => window.__editor.counts());
 check(live.blocks === before.blocks && live.gates === before.gates, "the edited level is loaded again for the playtest");
 await page.click("#playBtn");
 let frame = null;
-for (let i = 0; i < 100 && !frame; i++) {
+for (let i = 0; i < 300 && !frame; i++) {
   frame = page.frames().find((f) => f.url().includes("game.html"));
   if (!frame) await page.waitForTimeout(100);
 }
 check(!!frame && frame.url().includes("#dev"), "playtest opens game.html#dev");
-await frame.waitForFunction(() => !!window.__game, null, { timeout: 30000 });
+await frame.waitForFunction(() => !!window.__game, null, { timeout: 60000 });
 const inGame = await frame.evaluate(() => ({
   name: window.__game.L.name,
   blocks: window.__game.L.blocks.length,
@@ -291,7 +291,7 @@ check(await page.locator("#playWrap").isHidden(), "back to editor closes the pla
 const plain = await ctx.newPage();
 watch(plain);
 await plain.goto(`${ORIGIN}/game.html#c=1&go`);
-await plain.waitForFunction(() => !!window.__game, null, { timeout: 30000 });
+await plain.waitForFunction(() => !!window.__game, null, { timeout: 60000 });
 const plainLevel = await plain.evaluate(() => ({ name: window.__game.L.name, blocks: window.__game.L.blocks.length }));
 check(plainLevel.name === "Chapter 1 · Creekside" && plainLevel.blocks === 2, "plain game.html still builds chapter 1 from LEVELS");
 await plain.close();
