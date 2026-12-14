@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Creekside level editor (dev)</title>
+<link rel="stylesheet" href="./level-editor.css" />
+</head>
+<body>
+<header id="bar">
+  <span class="brand">Creekside <b>level editor</b> <em>dev only</em></span>
+  <label class="field">Chapter <select id="chapter"></select></label>
+  <label class="field">W <input id="w" type="number" min="20" max="400" step="1" /></label>
+  <label class="field">H <input id="h" type="number" min="8" max="40" step="1" /></label>
+  <label class="field">Ground <input id="gy" type="number" min="1" max="39" step="1" /></label>
+  <span class="zoom"><button id="zoomOut" title="zoom out">−</button><span id="zoomv">2×</span><button id="zoomIn" title="zoom in">+</button></span>
+  <label class="check"><input id="showGrid" type="checkbox" checked /> grid</label>
+  <label class="check"><input id="artView" type="checkbox" /> art</label>
+  <button id="validateBtn">Validate</button>
+  <button id="codeBtn">Export code</button>
+  <button id="jsonBtn">JSON</button>
+  <button id="importBtn">Import JSON</button>
+  <button id="saveBtn">Save draft</button>
+  <button id="revertBtn">Revert</button>
+  <button id="playBtn" class="primary">▶ Play</button>
+</header>
+
+<main>
+  <aside id="left">
+    <section>
+      <h2>Chapter</h2>
+      <div class="stack">
+        <label class="field">function <input id="fnName" type="text" spellcheck="false" /></label>
+        <label class="field">name <input id="lvName" type="text" /></label>
+        <label class="field">subtitle <input id="lvSub" type="text" /></label>
+      </div>
+      <details id="themeBox">
+        <summary>Theme JSON</summary>
+        <textarea id="themeText" spellcheck="false" rows="5"></textarea>
+        <button id="themeApply">Apply theme</button>
+      </details>
+    </section>
+
+    <section>
+      <h2>Tiles</h2>
+      <div id="palette" class="chips"></div>
+      <p class="hint">Click or drag to paint. Right-click erases. Scroll the level box to reach the far end.</p>
+    </section>
+
+    <section>
+      <h2>Entities</h2>
+      <div id="ents" class="chips"></div>
+      <p class="hint">Pick one, then click the level to place it. Click an object to select it, drag to move, Delete removes it.</p>
+    </section>
+
+    <section>
+      <h2>Sprites <small>src/art.js</small></h2>
+      <p class="hint">Click a sprite to preview it. With an NPC or item selected, it becomes that object's art.</p>
+      <div id="sprites"></div>
+    </section>
+  </aside>
+
+  <div id="viewport">
+    <div id="stage">
+      <canvas id="tiles"></canvas>
+      <div id="marks"></div>
+    </div>
+  </div>
+
+  <aside id="right">
+    <h2 id="selTitle">Nothing selected</h2>
+    <div id="props"></div>
+    <div id="selActions" class="row hidden"><button id="delBtn">Delete</button><button id="dupBtn">Duplicate</button></div>
+    <h2>Problems <small id="probCount"></small></h2>
+    <ul id="problems"></ul>
+  </aside>
+</main>
+
+<div id="playWrap" class="overlay hidden">
+  <div class="playbar">
+    <button id="backBtn">← Back to editor</button>
+    <span>Playtest: <span id="playName"></span></span>
+  </div>
+  <iframe id="gameFrame" title="Playtest"></iframe>
+</div>
+
+<div id="sheet" class="overlay hidden">
+  <div class="sheetInner">
+    <div class="sheetBar">
+      <strong id="sheetTitle">Export</strong>
+      <span class="grow"></span>
+      <button id="copyBtn">Copy</button>
+      <button id="sheetClose">Close</button>
+    </div>
+    <textarea id="sheetText" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<input id="fileIn" type="file" accept="application/json,.json" hidden />
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="./level-editor.js"></script>
+</body>
+</html>

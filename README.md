@@ -45,3 +45,11 @@ npm install
 npm run dev     # open the printed URL
 ```
 Every push to `master` deploys to GitHub Pages.
+
+### Level editor (dev only)
+```bash
+npm run editor  # opens tools/level-editor.html
+```
+A browser tool for building and testing levels: it loads the twelve chapters from `src/level.js`, paints tiles and places or moves every entity type, validates the layout (spawn, exit, checkpoints, gate channels, NPC items, keys), exports a ready-to-paste `function chapter() { ... }` builder block or plain JSON, keeps drafts in the browser, and playtests the draft through `game.html#dev`.
+
+Nothing under `tools/` ships: it is not part of `npm run build`, and the editor never writes `src/level.js`.

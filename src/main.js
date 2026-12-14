@@ -17,7 +17,15 @@ try { unlocked = Math.max(1, +localStorage.getItem("creekside.unlocked") || 1); 
 const chapter = hp.has("c")
   ? Math.min(LEVELS.length - 1, Math.max(0, (parseInt(hp.get("c")) || 1) - 1))
   : Math.min(LEVELS.length - 1, unlocked - 1);
-const L = LEVELS[chapter]();
+let L = LEVELS[chapter]();
+// dev hook: tools/level-editor.html stashes a draft in sessionStorage and opens #dev&go.
+// Normal play never sets that key, so this branch does nothing for players.
+if (hp.has("dev")) {
+  try {
+    const dev = JSON.parse(sessionStorage.getItem("creekside.devLevel") || "null");
+    if (dev?.items) { dev.items.forEach((it) => { if (it.npcIdx != null) it.npc = dev.npcs[it.npcIdx]; }); L = dev; }
+  } catch {}
+}
 // best time + collectibles per chapter: { [index]: { t, f, b } } (t = seconds, f/b = friends, bones)
 const BEST_KEY = "creekside.best";
 let best = {};

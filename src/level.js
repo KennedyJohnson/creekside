@@ -6,8 +6,9 @@
 //        'F'/'G' fans (lever channel W swaps them), '<'/'>' conveyors, 'T' timed spikes, 'I' ice. y grows downward.
 export const T = 16;
 
-function builder(W, name, sub, theme) {
-  const H = 22, GY = 16;
+// rows/ground stay 22/16 for every chapter; the level editor passes them for taller drafts.
+export function builder(W, name, sub, theme, rows = 22, ground = 16) {
+  const H = rows, GY = ground;
   const grid = Array.from({ length: H }, () => Array(W).fill("."));
   const L = {
     W, H, grid, name, sub, theme,
