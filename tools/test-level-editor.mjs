@@ -27,9 +27,11 @@ const shots = process.env.EDITOR_SHOTS === "1" ? join(root, "media") : mkdtempSy
 let failures = 0;
 const check = (ok, msg) => { console.log(`${ok ? "ok  " : "FAIL"} ${msg}`); if (!ok) failures++; };
 
-const vite = spawn(join(root, "node_modules", ".bin", "vite"), ["--port", String(PORT), "--strictPort", "--host", "127.0.0.1"], { cwd: root, stdio: "ignore" });
+// run vite's JS entry directly so the killed pid is the server itself (the .bin shim leaves a child)
+const vite = spawn(process.execPath, [join(root, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort", "--host", "127.0.0.1"], { cwd: root, stdio: "ignore" });
 const stop = () => { try { vite.kill("SIGTERM"); } catch {} };
 process.on("exit", stop);
+process.on("SIGINT", () => { stop(); process.exit(130); });
 
 async function ready() {
   for (let i = 0; i < 150; i++) {
