@@ -31,6 +31,8 @@ Full-quality video: [media/demo.mp4](media/demo.mp4)
 | Pet Bear · cuddle · roll over | L1·R1 / Q | L1·R1 / / |
 | Back to checkpoint | Share / R | Share |
 
+Controller symbols (✕ ○ □ △) are Sony's marks, shown descriptively; this game is not affiliated with or endorsed by Sony or Nintendo.
+
 ## Sources and credits
 
 - [Emerald](https://github.com/vahan-gev/emeraldengine) — the WebGL engine (`emeraldengine` npm package) the game runs on; the pixel art, levels and characters are this repo's own.
