@@ -1255,13 +1255,21 @@ function drawChapters() {
   const html = CH_NAMES.map((name, i) => {
     const lock = i + 1 > unlocked;
     const done = best[i] ? " ✓" : "";
-    return `<span class="${i === sel ? "sel" : ""} ${lock ? "lock" : ""}">${lock ? "🔒" : i + 1 + "."} ${name}${done}</span>`;
+    return `<span data-i="${i}" class="${i === sel ? "sel" : ""} ${lock ? "lock" : ""}">${lock ? "🔒" : i + 1 + "."} ${name}${done}</span>`;
   }).join("");
   if (chapEl.innerHTML !== html) chapEl.innerHTML = html;
   const b = best[sel], bestEl = $("best");
   const line = b ? `Best: ${fmtTime(b.t)} · Friends ${b.f}/${CH_TOTALS[sel].f} · Bones ${b.b}/${CH_TOTALS[sel].b}` : sel + 1 > unlocked ? "Locked" : "Not finished yet";
   if (bestEl.textContent !== line) bestEl.textContent = line;
 }
+chapEl.addEventListener("click", (e) => {
+  if (state !== "title") return;
+  const span = e.target.closest("span[data-i]");
+  if (!span) return;
+  const i = +span.dataset.i;
+  if (i + 1 > unlocked) { toast("Finish earlier chapters to unlock this one.", 2); return; }
+  if (chapter === i) { sel = i; drawChapters(); sfx("select"); go("play"); toast(L.sub, 4); } else gotoChapter(i);
+});
 function updatePads() {
   const pad = (i, el, name) => { el.textContent = `${name}: ${input.isGamepadConnected?.(i) ? "🎮 controller connected" : "⌨ keyboard (press a button on a controller)"}`; };
   bindPads(); pad(padFor.otter, $("p1"), "Otter"); pad(padFor.fox, $("p2"), "Red panda");
