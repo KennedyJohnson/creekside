@@ -3,7 +3,7 @@
 Couch co-op pixel puzzle-platformer (otter + red panda + Bear the dog). Vanilla JS ES modules on the `emeraldengine` npm package, Vite, Node 22. No data, nothing goes stale.
 
 ## Commands
-- Setup/build: `cd ~/Documents/Github/creekside && npm ci && npm run build`. No tests: `npm test` is a placeholder that always fails.
+- Setup/build: `cd ~/Documents/Github/creekside && npm ci && npm test && npm run build`. `npm test` runs Node's built-in test runner on storage and chapter data (`tests/`).
 - Dev: `cd ~/Documents/Github/creekside && npm run dev` → http://localhost:5173 . `index.html` is a wrapper that owns the audio engine (`window.creekAudio`) and loads `game.html` in an iframe, which reloads between chapters; keep audio state in the wrapper.
 - Playtest bot: open `http://localhost:5173/game.html#c=N&go&bot` (N = chapter 1-12), then in the console `await __play()`. All chapters: `__playAll()`, later `__playAllResults()`. Headless: load the same URL in playwright and `page.evaluate(() => __play())`.
 - Level editor (dev only): `npm run editor` → http://localhost:5173/tools/level-editor.html . Checks: `PLAYWRIGHT_MODULE=/path/to/playwright npm run editor:test` (playwright is not a dependency; the script starts vite itself).
