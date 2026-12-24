@@ -177,9 +177,11 @@ denS.place(L.exit.x + L.exit.w / 2, L.exit.y + L.exit.h - 20);
 
 // ---------- Input ----------
 const input = new InputManager();
+const STICK_MENU = { up: ["pad:0:leftStickUp", "pad:1:leftStickUp"], down: ["pad:0:leftStickDown", "pad:1:leftStickDown"],
+  left: ["pad:0:leftStickLeft", "pad:1:leftStickLeft"], right: ["pad:0:leftStickRight", "pad:1:leftStickRight"] };
 const MENU_KEYS = {
-  mUp: ["ArrowUp", "w", "KeyW", "dpadUp"], mDown: ["ArrowDown", "s", "KeyS", "dpadDown"],
-  mLeft: ["ArrowLeft", "a", "KeyA", "dpadLeft"], mRight: ["ArrowRight", "d", "KeyD", "dpadRight"],
+  mUp: ["ArrowUp", "w", "KeyW", "dpadUp", ...STICK_MENU.up], mDown: ["ArrowDown", "s", "KeyS", "dpadDown", ...STICK_MENU.down],
+  mLeft: ["ArrowLeft", "a", "KeyA", "dpadLeft", ...STICK_MENU.left], mRight: ["ArrowRight", "d", "KeyD", "dpadRight", ...STICK_MENU.right],
   mOk: ["Enter", " ", "Space", "south"], mBack: ["east"],
 };
 const KEYS = {
@@ -215,13 +217,13 @@ function setSolo(v) {
   bindPads(true);
 }
 function bindPads(force) {
-  const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean).map((g) => g.index).sort((a, b) => a - b);
-  const key = pads.join(",") + (swapPlayers ? "s" : "") + (solo ? "1" : "");
+  // Emerald indexes pads by their position in the filtered array, not by the raw Gamepad.index.
+  const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+  const key = pads.map((g) => g.index).join(",") + (swapPlayers ? "s" : "") + (solo ? "1" : "");
   if (key === padKey && !force) return;
   padKey = key;
-  const p1 = pads[0] ?? 0, p2 = pads[1] ?? (pads[0] === 1 ? 0 : 1);
-  padFor.otter = swapPlayers ? p2 : p1; padFor.fox = swapPlayers ? p1 : p2;
-  if (solo) padFor.otter = padFor.fox = pads[0] ?? 0;
+  padFor.otter = swapPlayers ? 1 : 0; padFor.fox = swapPlayers ? 0 : 1;
+  if (solo) padFor.otter = padFor.fox = 0;
   for (const who of ["otter", "fox"]) {
     const layout = KEYS[swapPlayers ? (who === "otter" ? "fox" : "otter") : who];
     for (const [act, list] of Object.entries(layout)) {
@@ -256,7 +258,7 @@ const held = (who, a) => {
   if (bot.on) return !!bot.hold[who][a];
   return srcs(who).some((w) => input.isDown(`${w}.${a}`));
 };
-input.mapAction("solo.switch", ["Tab"]);
+input.mapAction("solo.switch", ["Tab", "pad:0:l3"]);
 function switchActive() {
   activeKind = activeKind === "otter" ? "fox" : "otter";
   const me = activeKind === "otter" ? otter : fox;
@@ -279,7 +281,7 @@ function stick(who) {
 // ---------- Settings (saved in the browser) ----------
 // Old or hand-edited JSON is clamped to what the menu can draw: volumes 0-1, the rest true/false.
 const SETTINGS_KEY = "creekside.settings";
-const DEFAULTS = { music: 0.6, sfx: 0.8, shake: true, hints: true, bubbles: true };
+const DEFAULTS = { music: 0.6, sfx: 0.8, shake: true, hints: true, bubbles: true, rumble: true };
 const volume = (v, d) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
 const toggle = (v, d) => (typeof v === "boolean" ? v : d);
 const settings = (() => {
@@ -291,10 +293,17 @@ const settings = (() => {
     shake: toggle(src.shake, DEFAULTS.shake),
     hints: toggle(src.hints, DEFAULTS.hints),
     bubbles: toggle(src.bubbles, DEFAULTS.bubbles),
+    rumble: toggle(src.rumble, DEFAULTS.rumble),
   };
 })();
 const saveSettings = () => writeJSON(SETTINGS_KEY, settings);
 function syncAudio() { vol.music = settings.music; vol.sfx = settings.sfx; applyVolume(); }
+function rumble(who, strong = 0.3, weak = 0.15, duration = 80) {
+  if (!settings.rumble || bot.on) return;
+  const pad = padFor[who];
+  if (!input.isGamepadConnected?.(pad)) return;
+  try { Promise.resolve(input.rumble(pad, { duration, strong, weak })).catch(() => {}); } catch { /* haptics unsupported */ }
+}
 syncAudio();
 
 // ---------- Audio (needs a click or key press to start) ----------
@@ -304,7 +313,14 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Tab") e.preventDefault(); // Tab switches character in one-player mode; keep it from moving focus
   if (e.key === "m" || e.key === "M") toast(toggleMute() ? "🔇 Sound off (M)" : "🔊 Sound on (M)", 1.5);
 });
-window.addEventListener("pointerdown", unlockAudio);
+let pointerAdvance = false;
+window.addEventListener("pointerdown", (e) => {
+  unlockAudio();
+  if (!e.target?.closest?.("button, a, #menu, #chapters")) pointerAdvance = true;
+});
+const clearInput = () => { input.down?.clear(); input.prevDown?.clear(); input._gamepadTokens?.clear(); input.mouse?.buttons?.clear(); };
+window.addEventListener("blur", () => { clearInput(); if (state === "play") setPause(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { clearInput(); if (state === "play") setPause(true); } });
 playMusic(chapter);
 
 // ---------- HUD (DOM overlay) ----------
@@ -568,7 +584,7 @@ function landedOnTiles(c) {
 function slamImpact(c) {
   c.slam = false;
   shakeT = 0.25;
-  sfx("slam");
+  sfx("slam"); rumble(c.kind, 0.55, 0.3, 120);
   burst(c.x + c.w / 2, c.y + c.h, 16, [220, 200, 170], 90);
   const ty = Math.floor((c.y + c.h + 1) / T);
   let broke = false;
@@ -598,7 +614,7 @@ function updatePlayer(c, dt, rects) {
     toast("Splash! Red pandas can't swim. Maybe there's another way across?"); sfx("splash");
     return respawn(c);
   }
-  if (onThorns(c) || c.y > LH + 40) { toast("Ouch!", 1.2); sfx("hurt"); return respawn(c); }
+  if (onThorns(c) || c.y > LH + 40) { toast("Ouch!", 1.2); sfx("hurt"); rumble(c.kind, 0.45, 0.25, 140); return respawn(c); }
 
   let wantX = st.x * spec.speed;
   const other = c === otter ? fox : otter;
@@ -646,7 +662,10 @@ function updatePlayer(c, dt, rects) {
   }
 
   const hit = physicsStep(c, dt, wantX, rects);
-  if (hit && hit.pushers) hit.pushers[c.kind] = Math.sign(wantX);
+  if (hit && hit.pushers) {
+    hit.pushers[c.kind] = Math.sign(wantX);
+    if (solo) hit.pushers[c.kind === "otter" ? "fox" : "otter"] = Math.sign(wantX);
+  }
   c.lastDy = c.y - py;
 
   // interactions
@@ -1122,7 +1141,7 @@ function drawWho() {
   const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean).length;
   $("whoP1").textContent = label(p1); $("whoP2").textContent = label(p2);
   $("whoC1").textContent = pads >= 1 ? "🎮 Controller 1" : "⌨ WASD + Space";
-  $("whoC2").textContent = solo ? "⇥ Tab switches to this one" : pads >= 2 ? "🎮 Controller 2" : "⌨ Arrow keys";
+  $("whoC2").textContent = solo ? "⇥ Tab / L3 switches to this one" : pads >= 2 ? "🎮 Controller 2" : "⌨ Arrow keys";
   $("whoMode").textContent = solo ? "▲ ▼  One player (Tab switches character)  ·  ▲ ▼ for two players" : "▲ ▼  Two players  ·  ▲ ▼ for one player (Tab switches character)";
   $("whoKeys").textContent = solo
     ? "Keyboard: WASD + Space or arrows + . both control whoever is active · Tab switches · Esc pauses"
@@ -1161,6 +1180,7 @@ const MENU = [
   { label: "Screen shake", key: "shake" },
   { label: "Hint signs", key: "hints" },
   { label: "Speech bubbles", key: "bubbles" },
+  { label: "Controller rumble", key: "rumble" },
   { label: "Warp red panda back to otter", act: () => warpTo(fox, otter), sep: true },
   { label: "Warp otter back to red panda", act: () => warpTo(otter, fox) },
   { label: "Back to checkpoint (resets this puzzle)", act: () => { respawn(otter); respawn(fox); restoreSection(); bearToCheckpoint(); setPause(false); } },
@@ -1245,7 +1265,15 @@ function menuInput(i, dir) {
 }
 $("menu").addEventListener("click", (e) => {
   const row = e.target.closest("[data-i]");
-  if (row) { menuSel = +row.dataset.i; menuInput(menuSel, MENU[menuSel].slider ? 1 : 0); }
+  if (!row) return;
+  menuSel = +row.dataset.i;
+  const m = MENU[menuSel];
+  if (m.slider) {
+    const r = row.getBoundingClientRect();
+    const v = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
+    settings[m.key] = Math.round(v * 10) / 10;
+    saveSettings(); syncAudio(); drawMenu(); sfx("select");
+  } else menuInput(menuSel, 0);
 });
 window.addEventListener("keydown", (e) => {
   if ((e.key === "Escape" || e.key === "p" || e.key === "P") && (state === "play" || state === "pause")) setPause(state !== "pause");
@@ -1285,14 +1313,14 @@ function frame(dt) {
   if (anyStart) unlockAudio();
   if (state === "splash") {
     updatePads();
-    if (anyStart || pressed("otter", "jump") || pressed("fox", "jump")) {
+    if (anyStart || pointerAdvance || pressed("otter", "jump") || pressed("fox", "jump")) {
       go("who"); drawWho(); sfx("pet");
     }
   } else if (state === "who") {
     updatePads();
     if (["otter", "fox"].some((w) => pressed(w, "mLeft") || pressed(w, "mRight"))) { setSwap(!swapPlayers); drawWho(); sfx("select"); }
     if (["otter", "fox"].some((w) => pressed(w, "mUp") || pressed(w, "mDown"))) { setSolo(!solo); drawWho(); sfx("select"); }
-    if (anyStart) { go("title"); sfx("pet"); }
+    if (anyStart || pointerAdvance) { go("title"); sfx("pet"); }
   } else if (state === "pause") {
     const any = (act) => ["otter", "fox"].some((w) => pressed(w, act));
     if (any("mUp")) { menuSel = (menuSel + MENU.length - 1) % MENU.length; drawMenu(); sfx("select"); }
@@ -1307,7 +1335,7 @@ function frame(dt) {
     if (any("mLeft")) { sel = Math.max(0, sel - 1); sfx("select"); }
     if (any("mRight")) { sel = Math.min(unlocked - 1, sel + 1); sfx("select"); }
     drawChapters();
-    if (anyStart) {
+    if (anyStart || pointerAdvance) {
       if (sel !== chapter) return gotoChapter(sel);
       go("play"); toast(L.sub, 4);
     }
@@ -1328,7 +1356,8 @@ function frame(dt) {
     pawsT = together ? pawsT + dt : 0;
     if (pawsT > 2) { pawsT = 0.6; heart((otter.x + fox.x) / 2 + 7, otter.y - 8); if (Math.random() < 0.3) toast("*holding paws* ♥", 1.2); }
     const nxt = L.checkpoints[cpIdx + 1];
-    if (nxt && otter.x > nxt.tx * T && fox.x > nxt.tx * T) {
+    const cpOk = nxt && (solo ? (activeKind === "otter" ? otter : fox).x > nxt.tx * T : otter.x > nxt.tx * T && fox.x > nxt.tx * T);
+    if (cpOk) {
       cpIdx++; snapSection(); flags[cpIdx - 1]?.frame(1); sfx("pickup");
       // anything carried past a checkpoint now drops back here, not at its far-off start
       // (a key lost on a later hazard would otherwise mean redoing, or being unable to redo, an old puzzle)
@@ -1337,7 +1366,8 @@ function frame(dt) {
     }
     if (state === "play") playTime += dt;
     const keysOk = L.items.every((it) => it.kind !== "key" || it.carrier);
-    if (state === "play" && overlaps(otter, L.exit) && overlaps(fox, L.exit)) {
+    const atExit = solo ? overlaps(activeKind === "otter" ? otter : fox, L.exit) : overlaps(otter, L.exit) && overlaps(fox, L.exit);
+    if (state === "play" && atExit) {
       if (!keysOk) { if (toastT <= 0) toast("The den is locked. Bring the key!", 1.5); }
       else {
         go("win"); winT = 0;
@@ -1345,7 +1375,7 @@ function frame(dt) {
         writeString("creekside.unlocked", String(unlocked));
         const last = chapter === LEVELS.length - 1;
         $("winTitle").textContent = last ? "The End ♥" : `${CH_NAMES[chapter]} complete!`;
-        sfx("win");
+        sfx("win"); rumble("otter", 0.4, 0.2, 160); rumble("fox", 0.4, 0.2, 160);
         const mm = Math.floor(playTime / 60), ss = String(Math.floor(playTime % 60)).padStart(2, "0");
         const prev = best[chapter], t = Math.round(playTime * 10) / 10;
         const cur = prev ? { t: Math.min(prev.t, t), f: Math.max(prev.f, friends), b: Math.max(prev.b, bones) } : { t, f: friends, b: bones };
@@ -1359,7 +1389,7 @@ function frame(dt) {
     if (state === "win") {
       winT += dt;
       if (Math.random() < dt * 6) heart(L.exit.x + Math.random() * 48, L.exit.y);
-      if (winT > 1.2 && anyStart)
+      if (winT > 1.2 && (anyStart || pointerAdvance))
         gotoChapter(chapter === LEVELS.length - 1 ? 0 : chapter + 1);
     }
     const nearTo = (x, y) => players.some((p) => Math.abs(p.x - x) < 40 && Math.abs(p.y - y) < 40);
@@ -1369,7 +1399,7 @@ function frame(dt) {
     hintEl.textContent = text;
     hintEl.classList.toggle("show", !!text);
     hudEl.textContent = `⏸ Options/Esc   ·   ${L.name}   ·   Friends ${friends}/${totalFriends}   ·   🦴 ${bones}/${totalBones}` + (L.items.some((i) => i.kind === "key" && i.carrier) ? "   ·   🔑" : "")
-      + (solo ? `   ·   Playing: ${NAME[activeKind]} (Tab: switch to ${NAME[activeKind === "otter" ? "fox" : "otter"]})` : "");
+      + (solo ? `   ·   Playing: ${NAME[activeKind]} (Tab / L3: switch to ${NAME[activeKind === "otter" ? "fox" : "otter"]})` : "");
   }
 
   parts.forEach((p) => {
@@ -1393,6 +1423,7 @@ function frame(dt) {
   bubbleEl.style.transform = `translate(${bx}px, ${by}px) translate(-50%, -100%)`;
   updateCamera(dt, false);
   updateAmbient(dt);
+  pointerAdvance = false;
 }
 
 fit();

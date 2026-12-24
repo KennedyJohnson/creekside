@@ -17,7 +17,7 @@ Full-quality video: [media/demo.mp4](media/demo.mp4)
 ## How to play
 - **Two PS5 controllers:** plug them in and press a button on each. Controller 1 is the otter, controller 2 the red panda.
 - **One keyboard:** otter on **WASD + Space**, red panda on **arrow keys + .** (period).
-- **One player:** pick one player on the **Who's who?** screen, then **Tab** switches characters (keyboard only).
+- **One player:** pick one player on the **Who's who?** screen, then **Tab** (keyboard) or **L3** (controller) switches characters.
 - Click or press a key once to turn sound on; **M** mutes. **Options / Esc** pauses (volume, back to checkpoint, swap players).
 
 | | Otter (controller 1 / keyboard) | Red panda (controller 2 / keyboard) |
