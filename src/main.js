@@ -1269,7 +1269,7 @@ $("menu").addEventListener("click", (e) => {
   menuSel = +row.dataset.i;
   const m = MENU[menuSel];
   if (m.slider) {
-    const r = row.getBoundingClientRect();
+    const r = (row.querySelector(".bar") || row).getBoundingClientRect();
     const v = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
     settings[m.key] = Math.round(v * 10) / 10;
     saveSettings(); syncAudio(); drawMenu(); sfx("select");
@@ -1365,8 +1365,11 @@ function frame(dt) {
       if (toastT <= 0) toast("Checkpoint! ⛳", 1.2);
     }
     if (state === "play") playTime += dt;
+    const active = activeKind === "otter" ? otter : fox;
     const keysOk = L.items.every((it) => it.kind !== "key" || it.carrier);
-    const atExit = solo ? overlaps(activeKind === "otter" ? otter : fox, L.exit) : overlaps(otter, L.exit) && overlaps(fox, L.exit);
+    const atExit = solo
+      ? overlaps(active, L.exit) && L.items.every((it) => it.kind !== "key" || it.carrier === active)
+      : overlaps(otter, L.exit) && overlaps(fox, L.exit);
     if (state === "play" && atExit) {
       if (!keysOk) { if (toastT <= 0) toast("The den is locked. Bring the key!", 1.5); }
       else {
